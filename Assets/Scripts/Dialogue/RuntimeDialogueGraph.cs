@@ -13,12 +13,18 @@ public class RuntimeDialogueGraph : ScriptableObject
 public class RuntimeDialogueNode
 {
     public string NodeID;
-    public string SpeakerName;
+    public DialogueCharacter Speaker;
+    public CharacterFeeling Feeling;
     public string DialogueText;
-    public Sprite SpeakerImage;
     public List<ChoiceData> Choices = new List<ChoiceData>();
     public ActionData Action;
+    public bool IsEnvironmentSetting;
+    public Sprite EnvironmentBackground;
     public string NextNodeID;
+    // although now we have dialoge character storing this data
+    // im keeping these as fallbacks when a dialoge character objcet is not given
+    public string SpeakerName;
+    public Sprite SpeakerImage;
 }
 
 [Serializable]

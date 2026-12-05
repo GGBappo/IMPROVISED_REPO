@@ -14,6 +14,7 @@ public class MiniGameSwitch : MonoBehaviour
     [SerializeField] private GameObject arrowRight;
     [SerializeField] private GameObject curvedArrowLeft;
     [SerializeField] private GameObject curvedArrowRight;
+    [SerializeField] private BeerPongStateManager beerPongStateManager;
 
     Coroutine switchCoroutine;
     enum SwitchState { MiniGame, MainGame, LeftGame, RightGame };
@@ -25,14 +26,24 @@ public class MiniGameSwitch : MonoBehaviour
         {
             mainCamera = Camera.main;
         }
+        if (beerPongStateManager == null)
+        {
+            beerPongStateManager = FindFirstObjectByType<BeerPongStateManager>();
+        }
+
         arrowLeft.SetActive(false);
     }
 
     public void OnClickSwitchtToMiniGame()
     {
+        if (beerPongStateManager != null
+            && beerPongStateManager.CurrentState == BeerPongMinigameStates.AITurn)
+        {
+            return;
+        }
+
         mainCamera.fieldOfView = 50f;
         switchState = SwitchState.MiniGame;
-        GameEvents.ChangeBeerPongState(BeerPongMinigameStates.PlayerTurn);
         //StartCoroutine(SwitchToMiniGame());
         SwitchToMiniGame();
         arrowLeft.SetActive(true);

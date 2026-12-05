@@ -1269,6 +1269,11 @@ MonoBehaviour:
   choiceButtonPrefab: {fileID: 2619436974842668868, guid: 21c927b2910c10b4db3c045b96a74ecc, type: 3}
   choiceButtonContainer: {fileID: 1023098247}
   dialogueSpeakerImage: {fileID: 1377326292}
+  characterSpritePrefab: {fileID: 100003, guid: 9b0f3e7a1c5d4f8e92a6b7c3d1e4f506, type: 3}
+  characterContainer: {fileID: 0}
+  environmentBackgroundController: {fileID: 0}
+  characterSpacing: 2.5
+  characterScale: 0.35
   dialogueUIDefaultPosition: {x: -6.261, y: 70}
   dialogueUIUpPosition: {x: -6.261, y: 700}
 --- !u!1001 &712113677611154266
