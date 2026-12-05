@@ -14,7 +14,6 @@ public class StartMenuStateManager : MonoBehaviour
 
     public StartMenuState CurrentState => stateMachine.CurrentState;
 
-    // subscribe to events
     private void OnEnable()
     {
         GameEvents.OnStartMenuStateChanged += SwitchState;
@@ -30,6 +29,8 @@ public class StartMenuStateManager : MonoBehaviour
     private void Awake()
     {
         stateMachine = new StateMachine<StartMenuState>();
+
+        ///// state registers /////
         stateMachine.RegisterState(StartMenuState.Start, new START(_startButtonCanvasGroup, _cameraMarkerHolder));
         stateMachine.RegisterState(StartMenuState.TaskHandout, new TASKHANDOUT());
         stateMachine.RegisterState(StartMenuState.Await, new AWAIT(_cameraMarkerHolder.cameraMarkers[0]));
@@ -41,19 +42,37 @@ public class StartMenuStateManager : MonoBehaviour
             new DRAWER(_cameraMarkerHolder.cameraMarkers[2], _cameraMarkerHolder.cameraMarkers[0]));
         stateMachine.RegisterState(StartMenuState.Settings, new SETTINGS());
 
+        ///// state transitions /////
+        // start -> taskhandout
         stateMachine.AllowTransition(StartMenuState.Start, StartMenuState.TaskHandout);
+
+        // taskhandout -> await
         stateMachine.AllowTransition(StartMenuState.TaskHandout, StartMenuState.Await);
-        stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Wardrobe);
-        stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Hallway);
-        stateMachine.AllowTransition(StartMenuState.Wardrobe, StartMenuState.Await);
-        stateMachine.AllowTransition(StartMenuState.Hallway, StartMenuState.Await);
+
+        // await -> wardrobe/hallway/drawer/filedetails/settings
         stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Drawer);
         stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.FileDetails);
         stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Settings);
+        stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Wardrobe);
+        stateMachine.AllowTransition(StartMenuState.Await, StartMenuState.Hallway);
+
+        // wardrobe -> await
+        stateMachine.AllowTransition(StartMenuState.Wardrobe, StartMenuState.Await);
+
+        // hallway -> await
+        stateMachine.AllowTransition(StartMenuState.Hallway, StartMenuState.Await);
+
+        // drawer -> await/filedetails
         stateMachine.AllowTransition(StartMenuState.Drawer, StartMenuState.Await);
+
+        // drawer -> filedetails
         stateMachine.AllowTransition(StartMenuState.Drawer, StartMenuState.FileDetails);
+
+        // filedetails -> await/drawer
         stateMachine.AllowTransition(StartMenuState.FileDetails, StartMenuState.Await);
         stateMachine.AllowTransition(StartMenuState.FileDetails, StartMenuState.Drawer);
+
+        // settings -> await
         stateMachine.AllowTransition(StartMenuState.Settings, StartMenuState.Await);
     }
 

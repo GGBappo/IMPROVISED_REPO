@@ -32,12 +32,19 @@ public class DraggableBall : MonoBehaviour
     }
     void OnMouseDown()
     {
+        if (beerPong == null || !beerPong.IsPlayerTurn())
+        {
+            return;
+        }
         GameEvents.RequestMousePositionFromDragBall(Input.mousePosition.y);
     }
 
     void OnMouseDrag()
     {
-        if (!beerPong.IsPlayerTurn()) return;
+        if (beerPong == null || !beerPong.IsPlayerTurn())
+        {
+            return;
+        }
         // Build a screen‑space point that includes the distance to the fixed Z plane
         Vector3 screenPoint = Input.mousePosition;
         screenPoint.z = Mathf.Abs(Camera.main.transform.position.z - fixedZ);
@@ -57,7 +64,10 @@ public class DraggableBall : MonoBehaviour
 
     void OnMouseUp()
     {
-        if (!beerPong.IsPlayerTurn()) return;
+        if (beerPong == null || !beerPong.IsPlayerTurn())
+        {
+            return;
+        }
         // Enable physics and apply bounce material
         // Enable physics and reset any residual velocity before release
         rb.isKinematic = false;
@@ -71,7 +81,9 @@ public class DraggableBall : MonoBehaviour
             // Apply bounce material to the collider, not the Rigidbody
             Collider col = GetComponent<Collider>();
             if (col != null)
+            {
                 col.sharedMaterial = bounceMaterial;
+            }
             else
                 Debug.LogWarning("[DraggableBall] No Collider found to assign bounce material.");
         }
@@ -87,6 +99,17 @@ public class DraggableBall : MonoBehaviour
     public void SetBeerPong(BeerPong beerPong)
     {
         this.beerPong = beerPong;
+    }
+
+    /// <summary>
+    /// Forwards a dead-zone collision to the owning Beer Pong game.
+    /// </summary>
+    public void RegisterMissedShot()
+    {
+        if (beerPong != null)
+        {
+            beerPong.RegisterMissedShot();
+        }
     }
 
     public void ResetMiniGame()

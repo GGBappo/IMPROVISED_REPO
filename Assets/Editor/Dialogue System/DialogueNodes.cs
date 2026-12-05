@@ -16,6 +16,8 @@ public class StartNode : Node
     }
 }
 
+
+
 /// <summary>
 /// A node that represents a dialogue in the dialogue graph.
 /// </summary>
@@ -27,8 +29,10 @@ public class DialogueNode : Node
         context.AddInputPort("in").Build();
         context.AddOutputPort("out").Build();
 
-        context.AddInputPort<string>("Speaker Name").Build();
+        context.AddInputPort<DialogueCharacter>("Speaker").Build();
+        context.AddInputPort<CharacterFeeling>("Feeling").Build();
         context.AddInputPort<string>("Dialogue Text").Build();
+        context.AddInputPort<string>("Speaker Name").Build();
         context.AddInputPort<Sprite>("Speaker Image").Build();
     }
 }
@@ -39,7 +43,7 @@ public class DialogueNode : Node
 /// <br></br>
 /// - <b>Input:</b> "in" - The input port for the choice node.
 /// <br></br>
-/// - <b>Input:</b> "Speaker Name" - The input port for the speaker name of the choice node.
+/// - <b>Input:</b> "Speaker" - The DialogueCharacter asset for this line.
 /// <br></br>
 /// - <b>Input:</b> "Dialogue Text" - The input port for the dialogue text of the choice node.
 /// <br></br>
@@ -56,8 +60,10 @@ public class ChoiceNode : Node
     {
         context.AddInputPort("in").Build();
 
-        context.AddInputPort<string>("Speaker Name").Build();
+        context.AddInputPort<DialogueCharacter>("Speaker").Build();
+        context.AddInputPort<CharacterFeeling>("Feeling").Build();
         context.AddInputPort<string>("Dialogue Text").Build();
+        context.AddInputPort<string>("Speaker Name").Build();
         context.AddInputPort<Sprite>("Speaker Image").Build();
 
         var option = GetNodeOptionByName(optionID);
@@ -106,6 +112,30 @@ public class ActionNode : Node
         context.AddOutputPort("out").Build();
     }
 }
+
+/// <summary>
+/// A node that changes the current environment background.
+/// <br>Ports:</br>
+/// <br></br>
+/// - <b>Input:</b> "in" - The input port for the environment setting node.
+/// <br></br>
+/// - <b>Input:</b> "Background" - The background sprite to set.
+/// <br></br>
+/// - <b>Output:</b> "out" - The output port for the environment setting node.
+/// <br></br>
+/// Later on support for music and ambience will be mainted here as well.
+/// </summary>
+[Serializable]
+public class EnvironmentSettingNode : Node
+{
+    protected override void OnDefinePorts(IPortDefinitionContext context)
+    {
+        context.AddInputPort("in").Build();
+        context.AddInputPort<Sprite>("Background").Build();
+        context.AddOutputPort("out").Build();
+    }
+}
+
 
 /// <summary>
 /// A node that represents the end of the dialogue graph. 

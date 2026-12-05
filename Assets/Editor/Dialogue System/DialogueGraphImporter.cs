@@ -86,6 +86,10 @@ public class DialogueGraphImporter : ScriptedImporter
             else if (node is ActionNode actionNode){
                 ProcessActionNode(actionNode, runtimeNode, nodeIDMap);
             }
+            else if (node is EnvironmentSettingNode environmentNode)
+            {
+                ProcessEnvironmentSettingNode(environmentNode, runtimeNode, nodeIDMap);
+            }
 
             // finally we'll add our runtime node to the runtime graph
             runtimeGraph.AllNodes.Add(runtimeNode);
@@ -101,9 +105,15 @@ public class DialogueGraphImporter : ScriptedImporter
     private void ProcessDialogueNode(DialogueNode node, RuntimeDialogueNode runtimeNode, Dictionary<INode, string> nodeIDMap)
     {
         // here we're getting the values of our ports pretty easy stuff here
-        runtimeNode.SpeakerName = GetPortValue<string>(node.GetInputPortByName("Speaker Name"));
+        runtimeNode.Speaker = GetPortValue<DialogueCharacter>(node.GetInputPortByName("Speaker"));
+        runtimeNode.Feeling = GetPortValue<CharacterFeeling>(node.GetInputPortByName("Feeling"));
+        runtimeNode.SpeakerName = runtimeNode.Speaker != null
+            ? runtimeNode.Speaker.CharacterName
+            : GetPortValue<string>(node.GetInputPortByName("Speaker Name"));
         runtimeNode.DialogueText = GetPortValue<string>(node.GetInputPortByName("Dialogue Text"));
-        runtimeNode.SpeakerImage = GetPortValue<Sprite>(node.GetInputPortByName("Speaker Image"));
+        runtimeNode.SpeakerImage = runtimeNode.Speaker != null
+            ? runtimeNode.Speaker.DefaultSprite
+            : GetPortValue<Sprite>(node.GetInputPortByName("Speaker Image"));
 
         // now the next most important part is getting the ID of the next node/the node that it is connected to
         // this is done by getting the output port of the current node and checking if it is connected to another node
@@ -116,9 +126,15 @@ public class DialogueGraphImporter : ScriptedImporter
 
     private void ProcessChoiceNode(ChoiceNode node, RuntimeDialogueNode runtimeNode, Dictionary<INode, string> nodeIDMap)
     {
-        runtimeNode.SpeakerName = GetPortValue<string>(node.GetInputPortByName("Speaker Name"));
+        runtimeNode.Speaker = GetPortValue<DialogueCharacter>(node.GetInputPortByName("Speaker"));
+        runtimeNode.Feeling = GetPortValue<CharacterFeeling>(node.GetInputPortByName("Feeling"));
+        runtimeNode.SpeakerName = runtimeNode.Speaker != null
+            ? runtimeNode.Speaker.CharacterName
+            : GetPortValue<string>(node.GetInputPortByName("Speaker Name"));
         runtimeNode.DialogueText = GetPortValue<string>(node.GetInputPortByName("Dialogue Text"));
-        runtimeNode.SpeakerImage = GetPortValue<Sprite>(node.GetInputPortByName("Speaker Image"));
+        runtimeNode.SpeakerImage = runtimeNode.Speaker != null
+            ? runtimeNode.Speaker.DefaultSprite
+            : GetPortValue<Sprite>(node.GetInputPortByName("Speaker Image"));
 
         var choiceOutputPorts = node.GetOutputPorts().Where(p => p.name.StartsWith("Choice "));
 
@@ -159,6 +175,18 @@ public class DialogueGraphImporter : ScriptedImporter
         runtimeNode.Action = actionData;
 
         var nextNodePort = node.GetOutputPortByName("out")?.firstConnectedPort; 
+        if (nextNodePort != null)
+        {
+            runtimeNode.NextNodeID = nodeIDMap[nextNodePort.GetNode()];
+        }
+    }
+
+    private void ProcessEnvironmentSettingNode(EnvironmentSettingNode node, RuntimeDialogueNode runtimeNode, Dictionary<INode, string> nodeIDMap)
+    {
+        runtimeNode.IsEnvironmentSetting = true;
+        runtimeNode.EnvironmentBackground = GetPortValue<Sprite>(node.GetInputPortByName("Background"));
+
+        var nextNodePort = node.GetOutputPortByName("out")?.firstConnectedPort;
         if (nextNodePort != null)
         {
             runtimeNode.NextNodeID = nodeIDMap[nextNodePort.GetNode()];
