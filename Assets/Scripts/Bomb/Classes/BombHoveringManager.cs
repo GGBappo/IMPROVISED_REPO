@@ -13,6 +13,26 @@ public class BombHoveringManager : MonoBehaviour
 
     /// <summary> The verb set a bare mouse click offers. </summary>
     private static readonly ItemActionType[] bareClickActions = { ItemActionType.Empty };
+    private bool canInteractWithBomb = true;
+
+    /// <summary>
+    /// Subscribes to level-view changes to control bomb interaction.
+    /// </summary>
+    private void OnEnable()
+    {
+        GameEvents.OnRequestHideLevelUI += DisableBombInteraction;
+        GameEvents.OnRequestShowLevelUI += EnableBombInteraction;
+    }
+
+    /// <summary>
+    /// Unsubscribes from view changes and clears current hover state.
+    /// </summary>
+    private void OnDisable()
+    {
+        GameEvents.OnRequestHideLevelUI -= DisableBombInteraction;
+        GameEvents.OnRequestShowLevelUI -= EnableBombInteraction;
+        ClearHoveredTargets();
+    }
 
     void Start()
     {
@@ -24,12 +44,54 @@ public class BombHoveringManager : MonoBehaviour
 
     void Update()
     {
+        if (!canInteractWithBomb)
+        {
+            ClearHoveredTargets();
+            return;
+        }
+
         CheckBombPart();
         CheckPartElement();
         if (Input.GetMouseButtonDown(0) && hoveredBombPart != null && hoveredBombPart.interactByClick)
         {
             hoveredBombPart.OnItemUsed(bareClickActions);
         }
+    }
+
+    /// <summary>
+    /// Disables bomb interactions and clears highlighted targets.
+    /// </summary>
+    private void DisableBombInteraction()
+    {
+        canInteractWithBomb = false;
+        ClearHoveredTargets();
+    }
+
+    /// <summary>
+    /// Enables bomb interactions when the bomb view is active.
+    /// </summary>
+    private void EnableBombInteraction()
+    {
+        canInteractWithBomb = true;
+    }
+
+    /// <summary>
+    /// Clears hovered bomb parts and their highlights.
+    /// </summary>
+    private static void ClearHoveredTargets()
+    {
+        if (hoveredBombPart != null)
+        {
+            hoveredBombPart.RemoveHighlight();
+        }
+        hoveredBombPart = null;
+
+        if (hoveredPartElement != null)
+        {
+            hoveredPartElement.RemoveHighlight();
+            hoveredPartElement.SetHover(false);
+        }
+        hoveredPartElement = null;
     }
 
     private void CheckBombPart()
@@ -45,7 +107,9 @@ public class BombHoveringManager : MonoBehaviour
                 if (hoveredBombPart != part)
                 {
                     if (hoveredBombPart != null)
+                    {
                         hoveredBombPart.RemoveHighlight();
+                    }
 
                     hoveredBombPart = part;
                     part.Highlight();

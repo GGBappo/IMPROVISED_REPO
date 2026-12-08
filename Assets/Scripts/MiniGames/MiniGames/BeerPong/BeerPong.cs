@@ -26,6 +26,10 @@ public class BeerPong : MiniGame
     [SerializeField] private Vector2 xErrorMarginRange = new Vector2(-0.05f, 0.05f);
     [SerializeField] private Vector2 zErrorMarginRange = new Vector2(-0.05f, 0.05f);
 
+    [Header("Return-to-bomb flow")]
+    [SerializeField, Min(0f)] private float susPerSecondWhileWaiting = 1f;
+    [SerializeField, Min(0.1f)] private float susUpdateInterval = 1f;
+
     [Header("References")]
     [Header("UI References")]
     [SerializeField] private QTE qte; // Reference to the QTE script
@@ -57,19 +61,19 @@ public class BeerPong : MiniGame
     [SerializeField] private BoxCollider playerWonCupsArea;
     [SerializeField] private BoxCollider aiWonCupsArea;
     
-    // shot counts
-    private bool shotOneIsTaken;
-    private bool shotTwoIsTaken;
+    private int shotsTaken;
 
     // ball miss monitoring
     private Coroutine activeMonitor;
+    private Coroutine waitingForPlayerCoroutine;
     private bool isTransitioning = false;
+    private bool shotInFlight; // safe gaurd in order to prevent one shot getting counted as several shots
+    private bool isMinigameViewActive;
+    private MiniGameSwitch miniGameSwitch;
 
     // line renderer future ball positions
     private Vector3[] futureBallPositions = new Vector3[10];
 
-    // win
-    private Bounds winAreaBounds;
     #endregion
 
     #region Unity Methods
@@ -78,7 +82,8 @@ public class BeerPong : MiniGame
         GameEvents.OnRequestShowQTE += ShowQTE;
         GameEvents.OnRequestHideQTE += HideQTE;
         GameEvents.OnPingPongBallEnterCup += HandleCupWin;
-        GameEvents.OnPingPongBallMissedCup += HandleMiss;
+        GameEvents.OnRequestHideLevelUI += HandleMinigameViewShown;
+        GameEvents.OnRequestShowLevelUI += HandleBombViewShown;
     }
 
     void OnDisable()
@@ -86,7 +91,42 @@ public class BeerPong : MiniGame
         GameEvents.OnRequestShowQTE -= ShowQTE;
         GameEvents.OnRequestHideQTE -= HideQTE;
         GameEvents.OnPingPongBallEnterCup -= HandleCupWin;
-        GameEvents.OnPingPongBallMissedCup -= HandleMiss;
+        GameEvents.OnRequestHideLevelUI -= HandleMinigameViewShown;
+        GameEvents.OnRequestShowLevelUI -= HandleBombViewShown;
+
+        if (activeMonitor != null)
+        {
+            StopCoroutine(activeMonitor);
+        }
+
+        if (waitingForPlayerCoroutine != null)
+        {
+            StopCoroutine(waitingForPlayerCoroutine);
+        }
+    }
+
+    /// <summary>
+    /// Enables the minigame controls and clears any pending player alert.
+    /// </summary>
+    private void HandleMinigameViewShown()
+    {
+        isMinigameViewActive = true;
+        if (waitingForPlayerCoroutine != null)
+        {
+            StopCoroutine(waitingForPlayerCoroutine);
+            waitingForPlayerCoroutine = null;
+        }
+        ClearPlayerAlert();
+        ShowShotCount();
+    }
+
+    /// <summary>
+    /// Disables the minigame shot display while the player is on the bomb.
+    /// </summary>
+    private void HandleBombViewShown()
+    {
+        isMinigameViewActive = false;
+        HideShotCount();
     }
 
     private void Start()
@@ -103,6 +143,14 @@ public class BeerPong : MiniGame
             return;
         }
 
+        miniGameSwitch = FindFirstObjectByType<MiniGameSwitch>();
+        if (miniGameSwitch == null)
+        {
+            Debug.LogError("[BeerPong] A MiniGameSwitch is required for turn transitions.", this);
+            enabled = false;
+            return;
+        }
+
         dragBall.SetBeerPong(this);
         foreach (BeerPongCup cup in playerCups)
         {
@@ -113,6 +161,7 @@ public class BeerPong : MiniGame
             aiCupsDict.Add(cup.GetID(), cup.transform);
         }
         HideQTE();
+        HideShotCount();
     }
 
     private void Update()
@@ -140,6 +189,11 @@ public class BeerPong : MiniGame
     /// </summary>
     public void OnBallRelease()
     {
+        if (!IsPlayerTurn() || shotInFlight)
+        {
+            return;
+        }
+
         // Calculate throw direction and force based on mouse movement
         Vector3 throwDirection = (dragBall.transform.forward).normalized;
         float throwForce;
@@ -156,7 +210,16 @@ public class BeerPong : MiniGame
         qte.Stop();
         GameEvents.RequestCameraFOVChange(60f, false, 0.2f);
         Debug.Log("[BeerPong] Threw ball with force: " + throwForce);
+        shotInFlight = true;
         activeMonitor = StartCoroutine(MonitorBall());
+    }
+
+    /// <summary>
+    /// Reports a missed ball through the shared shot-resolution path.
+    /// </summary>
+    public void RegisterMissedShot()
+    {
+        ResolveShot(false);
     }
 
     /// <summary>
@@ -185,7 +248,10 @@ public class BeerPong : MiniGame
         Vector3 targetCupTransform = playerCupsDict[targetCupID].position;
 
         // i also think in the future the player should get to replay minigames and choose if they want to make the AI cracked kinda like FNAF
-        if (!enableErrorMargins) errorMargin = Vector3.zero;
+        if (!enableErrorMargins)
+        {
+            errorMargin = Vector3.zero;
+        }
         Vector3 e_targetCupTransform = targetCupTransform + errorMargin;
 
         float cupHeight = 0.5f;
@@ -200,6 +266,7 @@ public class BeerPong : MiniGame
         ballRigidbody.isKinematic = false;
         ballRigidbody.useGravity = true;
         Debug.Log($"[BeerPong] AI is shooting at cup ID: {targetCupID}, with a vel of {requiredVel}, with error margin: {errorMargin}");
+        shotInFlight = true;
         ballRigidbody.AddForce(requiredVel, ForceMode.VelocityChange);
         activeMonitor = StartCoroutine(MonitorBall());
     }
@@ -213,127 +280,75 @@ public class BeerPong : MiniGame
     /// <param name="cupTransform">The transform of the cup that was hit.</param>
     private void HandleCupWin(int ID, Transform cupTransform)
     {
-        BeerPongMinigameStates nextState = stateManager.CurrentState;
-        if (isTransitioning) return;
-        isTransitioning = true;
-        if(activeMonitor != null)
+        if (!shotInFlight || isTransitioning || cupTransform == null)
         {
-            StopCoroutine(activeMonitor);
-            activeMonitor = null;
+            return;
         }
-        
-        if (stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn)
-        {
-            if (!playerCupsDict.ContainsKey(ID))
-            {
-                playerWonCups.Add(ID, cupTransform);
-            }
-            winAreaBounds = playerWonCupsArea.bounds;
-            aiCupsDict.Remove(ID);
-            nextState = BeerPongMinigameStates.AITurn;
-        }
-        if (stateManager.CurrentState == BeerPongMinigameStates.AITurn)
-        {
-            if (!aiCupsDict.ContainsKey(ID))
-            {
-                aiWonCups.Add(ID, cupTransform);
-            }
-            winAreaBounds = aiWonCupsArea.bounds;
-            playerCupsDict.Remove(ID);
-            nextState = BeerPongMinigameStates.PlayerTurn;
-        }
-        
-        int cupIndex = (stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn) ? playerWonCups.Count - 1 : aiWonCups.Count - 1;
-        float cupSpacing = 0.3f;
 
-        
-        Vector3 newCupPosition = new Vector3(
-            winAreaBounds.center.x, 
-            winAreaBounds.max.y, 
-            winAreaBounds.min.z + (cupIndex * cupSpacing) + cupSpacing
-        );
+        Dictionary<int, Transform> targetCups =
+            stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn ? aiCupsDict : playerCupsDict;
+        Dictionary<int, Transform> wonCups =
+            stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn ? playerWonCups : aiWonCups;
+        BoxCollider wonCupsArea =
+            stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn ? playerWonCupsArea : aiWonCupsArea;
 
-        // hey. whoever is reading this, PLEASE.
-        // please. stay safe tweening. i might be slow
-        // i might be dumb, but i can NOT tween this.
-        // oki thx byebye
-        cupTransform.position = newCupPosition;
+        if (!targetCups.TryGetValue(ID, out Transform expectedCup) || expectedCup != cupTransform)
+        {
+            return;
+        }
+
+        targetCups.Remove(ID);
+        wonCups.Add(ID, cupTransform);
+        PositionWonCup(cupTransform, wonCupsArea, wonCups.Count - 1, wonCups.Count);
 
         if (cupTransform.TryGetComponent<Collider>(out Collider cupCollider))
         {
             cupCollider.enabled = false;
         }
 
-        shotOne.color = new Color(255f, 255f, 255f, 1f);
-        shotOneIsTaken = false;
-
-        shotTwo.color = new Color(255f, 255f, 255f, 1f);
-        shotTwoIsTaken = false;
-
-        StartCoroutine(ResetMinigame(nextState));
-
+        ResolveShot(true);
     }
 
     /// <summary>
-    /// Records a missed shot, updates the shot indicators, and advances the turn when necessary.
+    /// Resolves one scored or missed shot and advances the turn after the second attempt.
     /// </summary>
-    private void HandleMiss()
+    private void ResolveShot(bool scored)
     {
-        BeerPongMinigameStates nextState = stateManager.CurrentState;
-        if (isTransitioning) return;
+        if (!shotInFlight || isTransitioning)
+        {
+            return;
+        }
+
+        shotInFlight = false;
         isTransitioning = true;
-        if(activeMonitor != null)
+        if (activeMonitor != null)
         {
             StopCoroutine(activeMonitor);
             activeMonitor = null;
         }
-        if (stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn)
-        {
-            if (!shotOneIsTaken)
-            {
-                shotOne.color = new Color(255f, 0f, 0f, 1f);
-                shotOneIsTaken = true;
-            }
-            else if (!shotTwoIsTaken)
-            {
-                shotTwo.color = new Color(255f, 0f, 0f, 1f);
-                shotTwoIsTaken = true;
-            }
-            if (shotOneIsTaken && shotTwoIsTaken)
-            {
-                nextState = BeerPongMinigameStates.AITurn;
-            
-                shotOne.color = new Color(255f, 255f, 255f, 1f);
-                shotOneIsTaken = false;
 
-                shotTwo.color = new Color(255f, 255f, 255f, 1f);
-                shotTwoIsTaken = false;
-            }
+        if (!scored)
+        {
+            GameEvents.PingPongBallMissedCup();
         }
 
-        if (stateManager.CurrentState == BeerPongMinigameStates.AITurn)
+        Image shotIndicator = shotsTaken == 0 ? shotOne : shotTwo;
+        if (shotIndicator != null)
         {
-            if (!shotOneIsTaken)
-            {
-                shotOne.color = new Color(255f, 0f, 0f, 1f);
-                shotOneIsTaken = true;
-            }
-            else if (!shotTwoIsTaken)
-            {
-                shotTwo.color = new Color(255f, 0f, 0f, 1f);
-                shotTwoIsTaken = true;
-            }
-            if (shotOneIsTaken && shotTwoIsTaken)
-            {
-                nextState = BeerPongMinigameStates.PlayerTurn;
-
-                shotOne.color = new Color(255f, 255f, 255f, 1f);
-                shotOneIsTaken = false;
-
-                shotTwo.color = new Color(255f, 255f, 255f, 1f);
-                shotTwoIsTaken = false;
-            }
+            shotIndicator.color = scored ? Color.green : Color.red;
         }
+
+        shotsTaken++;
+        BeerPongMinigameStates nextState = stateManager.CurrentState;
+        if (shotsTaken >= 2)
+        {
+            shotsTaken = 0;
+            ResetShotIndicators();
+            nextState = stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn
+                ? BeerPongMinigameStates.AITurn
+                : BeerPongMinigameStates.PlayerTurn;
+        }
+
         StartCoroutine(ResetMinigame(nextState));
     }
 
@@ -347,13 +362,13 @@ public class BeerPong : MiniGame
         while (totalTime < 3f){
             if (dragBall.Rb.linearVelocity.sqrMagnitude < 0.05f && dragBall.Rb.angularVelocity.sqrMagnitude < 0.05f)
             {
-                HandleMiss();
+                RegisterMissedShot();
                 yield break;
             }
             totalTime += Time.deltaTime;
             yield return null;
         }
-        HandleMiss();
+        RegisterMissedShot();
     }
     #endregion
 
@@ -417,6 +432,46 @@ public class BeerPong : MiniGame
     }
 
     /// <summary>
+    /// Places a scored cup in a centered rack within its designated area.
+    /// </summary>
+    private void PositionWonCup(Transform cup, BoxCollider area, int cupIndex, int cupCount)
+    {
+        if (area == null)
+        {
+            Debug.LogError("[BeerPong] A won-cup area is not assigned.", this);
+            return;
+        }
+
+        Bounds bounds = area.bounds;
+        const int columns = 3;
+        int rows = Mathf.CeilToInt(cupCount / (float)columns);
+        int row = cupIndex / columns;
+        int column = cupIndex % columns;
+        int cupsInRow = Mathf.Min(columns, cupCount - row * columns);
+
+        float spacingX = bounds.size.x / columns;
+        float spacingZ = bounds.size.z / columns;
+        float x = bounds.center.x + (column - (cupsInRow - 1) * 0.5f) * spacingX;
+        float z = bounds.center.z + (row - (rows - 1) * 0.5f) * spacingZ;
+        cup.position = new Vector3(x, cup.position.y, z);
+    }
+
+    /// <summary>
+    /// Resets both shot indicators when a turn is complete.
+    /// </summary>
+    private void ResetShotIndicators()
+    {
+        if (shotOne != null)
+        {
+            shotOne.color = Color.white;
+        }
+        if (shotTwo != null)
+        {
+            shotTwo.color = Color.white;
+        }
+    }
+
+    /// <summary>
     /// Calculates the velocity required to launch the ball toward a cup at the configured angle.
     /// </summary>
     /// <param name="startPosition">The starting world position of the ball.</param>
@@ -467,7 +522,11 @@ public class BeerPong : MiniGame
     /// </summary>
     public bool IsPlayerTurn()
     {
-        return stateManager != null && stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn && !isTransitioning;
+        return isMinigameViewActive
+            && stateManager != null
+            && stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn
+            && !isTransitioning
+            && !shotInFlight;
     }
     /// <summary>
     /// Resets the ball, starts the next turn, and launches the AI turn when requested.
@@ -475,6 +534,7 @@ public class BeerPong : MiniGame
     /// <param name="beerState">The state to apply after the reset completes.</param>
     public IEnumerator ResetMinigame(BeerPongMinigameStates beerState)
     {
+        BeerPongMinigameStates previousState = stateManager.CurrentState;
         dragBall.transform.rotation = Quaternion.Euler(-30, 0, 0);
         dragBall.ResetMiniGame();
 
@@ -491,9 +551,36 @@ public class BeerPong : MiniGame
         
         if (beerState == BeerPongMinigameStates.AITurn)
         {
+            miniGameSwitch.OnClickSwitchToMainGame();
             StartCoroutine(AIMoveTurn());
         }
+        else if (previousState == BeerPongMinigameStates.AITurn)
+        {
+            SendPlayerAlert();
+            waitingForPlayerCoroutine = StartCoroutine(WaitForPlayerReturn());
+        }
         
+    }
+
+    /// <summary>
+    /// Adds sus at a fixed interval until the player returns to Beer Pong.
+    /// </summary>
+    private IEnumerator WaitForPlayerReturn()
+    {
+        float interval = Mathf.Max(0.1f, susUpdateInterval);
+        while (!isMinigameViewActive
+            && stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn)
+        {
+            yield return new WaitForSeconds(interval);
+            if (!isMinigameViewActive
+                && stateManager.CurrentState == BeerPongMinigameStates.PlayerTurn
+                && susPerSecondWhileWaiting > 0f)
+            {
+                SusMeterManager.AddSus(susPerSecondWhileWaiting * interval);
+            }
+        }
+
+        waitingForPlayerCoroutine = null;
     }
 
     #region UI & State

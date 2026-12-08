@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+// create sub managers for each of these events to make it easier to manage and subscribe to them.
 public static class GameEvents
 {
     // timer/strike events

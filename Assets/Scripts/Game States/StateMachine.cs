@@ -55,6 +55,11 @@ public sealed class StateMachine<TState>
     }
     #endregion
 
+    /// <summary>
+    /// Registers a state with the machine. This must be done before the state can be entered or transitioned to.
+    /// </summary>
+    /// <param name="stateType">The type of the state to register.</param>
+    /// <param name="state">The state to register.</param>
     public void RegisterState(TState stateType, IGameState state)
     {
         if (state == null)
@@ -71,6 +76,11 @@ public sealed class StateMachine<TState>
         transitions[stateType] = new HashSet<TState>();
     }
 
+    /// <summary>
+    /// Allows a transition from one state to another. This must be done before the transition can be made.
+    /// </summary>
+    /// <param name="from"></param>
+    /// <param name="to"></param>
     public void AllowTransition(TState from, TState to)
     {
         EnsureRegistered(from);
@@ -78,6 +88,11 @@ public sealed class StateMachine<TState>
         transitions[from].Add(to);
     }
 
+    /// <summary>
+    /// Returns true if the machine can transition from the current state to the target state.
+    /// </summary>
+    /// <param name="targetState"></param>
+    /// <returns></returns>
     public bool CanChangeTo(TState targetState)
     {
         return HasCurrentState
@@ -85,6 +100,11 @@ public sealed class StateMachine<TState>
             && transitions[currentStateType].Contains(targetState);
     }
 
+    /// <summary>
+    /// Attempts to change the current state to the target state. Returns true if the transition was successful, false otherwise.
+    /// </summary>
+    /// <param name="targetState"></param>
+    /// <returns></returns>
     public bool TryChangeState(TState targetState)
     {
         EnsureRegistered(targetState);
@@ -117,6 +137,11 @@ public sealed class StateMachine<TState>
         return true;
     }
 
+    /// <summary>
+    /// Ensures that a state is registered with the machine. Throws an exception if the state
+    /// is not registered.
+    /// </summary>
+    /// <param name="stateType">The type of the state to ensure is registered.</param>
     private void EnsureRegistered(TState stateType)
     {
         if (!states.ContainsKey(stateType))
