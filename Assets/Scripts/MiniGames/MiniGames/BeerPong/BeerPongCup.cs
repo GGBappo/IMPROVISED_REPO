@@ -22,8 +22,12 @@ public class BeerPongCup : MonoBehaviour
         
     }
 
-    private void OnTriggerEnter(Collider other) {
-        GameEvents.PingPongBallEnteredCup(ID, this.transform);
+    private void OnTriggerEnter(Collider other)
+    {
+        if (other.GetComponentInParent<DraggableBall>() != null)
+        {
+            GameEvents.PingPongBallEnteredCup(ID, transform);
+        }
     }
 
     public int GetID()

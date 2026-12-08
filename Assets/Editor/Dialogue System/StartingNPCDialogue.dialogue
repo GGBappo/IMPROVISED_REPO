@@ -327,6 +327,8 @@ MonoBehaviour:
           - Choice text 1
           - Choice text 2
           - Speaker Image
+          - Speaker
+          - Feeling
           m_ValueList:
           - rid: 776132685781794935
           - rid: 776132685781794936
@@ -334,6 +336,8 @@ MonoBehaviour:
           - rid: 776132685781794938
           - rid: 776132685781794939
           - rid: 776132685781794981
+          - rid: 1965265012265844799
+          - rid: 1965265012265844821
         m_InputPortInfos:
           expandedPortsById:
             m_KeyList: []
@@ -937,10 +941,14 @@ MonoBehaviour:
           - Speaker Name
           - Dialogue Text
           - Speaker Image
+          - Speaker
+          - Feeling
           m_ValueList:
           - rid: 776132693545975810
           - rid: 776132693545975811
           - rid: 776132693545975812
+          - rid: 1965265012265844800
+          - rid: 1965265012265844822
         m_InputPortInfos:
           expandedPortsById:
             m_KeyList: []
@@ -1088,10 +1096,14 @@ MonoBehaviour:
           - Speaker Name
           - Dialogue Text
           - Speaker Image
+          - Speaker
+          - Feeling
           m_ValueList:
           - rid: 776132710665289791
           - rid: 776132710665289792
           - rid: 776132710665289793
+          - rid: 1965265012265844801
+          - rid: 1965265012265844823
         m_InputPortInfos:
           expandedPortsById:
             m_KeyList: []
@@ -1219,3 +1231,48 @@ MonoBehaviour:
           m_PortDirection: 1
           m_PortOrientation: 0
           m_Title: in
+    - rid: 1965265012265844799
+      type: {class: 'Constant`1[[DialogueCharacter, Assembly-CSharp]]', ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value: {fileID: 0}
+    - rid: 1965265012265844800
+      type: {class: 'Constant`1[[DialogueCharacter, Assembly-CSharp]]', ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value: {fileID: 0}
+    - rid: 1965265012265844801
+      type: {class: 'Constant`1[[DialogueCharacter, Assembly-CSharp]]', ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value: {fileID: 0}
+    - rid: 1965265012265844821
+      type: {class: EnumConstant, ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value:
+          m_EnumType:
+            m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0,
+              Culture=neutral, PublicKeyToken=null
+          m_Value: 0
+        m_EnumType:
+          m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+            PublicKeyToken=null
+    - rid: 1965265012265844822
+      type: {class: EnumConstant, ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value:
+          m_EnumType:
+            m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0,
+              Culture=neutral, PublicKeyToken=null
+          m_Value: 0
+        m_EnumType:
+          m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+            PublicKeyToken=null
+    - rid: 1965265012265844823
+      type: {class: EnumConstant, ns: Unity.GraphToolkit.Editor, asm: Unity.GraphToolkit.Internal.Editor}
+      data:
+        m_Value:
+          m_EnumType:
+            m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0,
+              Culture=neutral, PublicKeyToken=null
+          m_Value: 0
+        m_EnumType:
+          m_Identification: CharacterFeeling, Assembly-CSharp, Version=0.0.0.0, Culture=neutral,
+            PublicKeyToken=null

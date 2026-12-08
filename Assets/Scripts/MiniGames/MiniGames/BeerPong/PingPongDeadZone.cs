@@ -4,6 +4,12 @@ public class PingPongDeadZone : MonoBehaviour
 {
     public void OnTriggerEnter(Collider other)
     {
-        GameEvents.PingPongBallMissedCup();
+        DraggableBall ball = other.GetComponentInParent<DraggableBall>();
+        if (ball == null)
+        {
+            return;
+        }
+
+        ball.RegisterMissedShot();
     }
 }
