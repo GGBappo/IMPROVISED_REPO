@@ -19,6 +19,14 @@ public enum ItemActionTypeFlags
     Special1 = 1 << 6,
     Reveal = 1 << 7,
     Empty = 1 << 8,
+    Splice = 1 << 9,
+    Insulate = 1 << 10,
+    Bridge = 1 << 11,
+    Blade = 1 << 12,
+    Jumper = 1 << 13,
+    Audio = 1 << 14,
+    Knob = 1 << 15,
+    Pull = 1 << 16,
 }
 
 /// <summary>

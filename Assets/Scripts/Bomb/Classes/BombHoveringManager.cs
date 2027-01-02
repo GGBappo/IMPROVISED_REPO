@@ -8,6 +8,9 @@ public class BombHoveringManager : MonoBehaviour
     public LayerMask bombPartMask;
     public LayerMask partElementMask;
 
+    [Tooltip("How near the cursor has to be to a small target, in pixels on a 900-high screen.")]
+    [SerializeField] float pickRadius = 14f;
+
     static public BombPart hoveredBombPart;
     static public PartElement hoveredPartElement;
 
@@ -50,8 +53,9 @@ public class BombHoveringManager : MonoBehaviour
             return;
         }
 
-        CheckBombPart();
-        CheckPartElement();
+        Pick(mainCamera, Input.mousePosition, bombPartMask | partElementMask,
+             pickRadius * Screen.height / 900f, out BombPart part, out PartElement element);
+        Hover(part, element);
         if (Input.GetMouseButtonDown(0) && hoveredBombPart != null && hoveredBombPart.interactByClick)
         {
             hoveredBombPart.OnItemUsed(bareClickActions);
@@ -94,68 +98,72 @@ public class BombHoveringManager : MonoBehaviour
         hoveredPartElement = null;
     }
 
-    private void CheckBombPart()
+    private static readonly RaycastHit[] hits = new RaycastHit[32];
+
+    /// <summary>
+    /// What the cursor is on. An exact hit wins. Otherwise the nearest thing within
+    /// the radius, so thin wires and small keys do not need pixel-perfect aim.
+    /// Only the piece belonging to the top-most part can be picked, so covers block what is under them.
+    /// </summary>
+    public static bool Pick(Camera cam, Vector2 point, int mask, float radius, out BombPart part, out PartElement element)
     {
-        Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
-
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f, bombPartMask))
+        for (int ring = 0; ring <= 2; ring++)
         {
-            BombPart part = hit.collider.GetComponentInParent<BombPart>();
-
-            if (part != null)
+            int samples = ring == 0 ? 1 : 8 * ring;
+            for (int i = 0; i < samples; i++)
             {
-                if (hoveredBombPart != part)
-                {
-                    if (hoveredBombPart != null)
-                    {
-                        hoveredBombPart.RemoveHighlight();
-                    }
-
-                    hoveredBombPart = part;
-                    part.Highlight();
-                }
-                return;
+                float angle = i * Mathf.PI * 2f / samples;
+                Vector2 offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius * ring / 2f);
+                if (PickExact(cam.ScreenPointToRay(point + offset), mask, out part, out element)) return true;
             }
         }
 
-        if (hoveredBombPart != null)
-        {
-            hoveredBombPart.RemoveHighlight();
-            hoveredBombPart = null;
-        }
+        part = null;
+        element = null;
+        return false;
     }
 
-    private void CheckPartElement()
+    private static bool PickExact(Ray ray, int mask, out BombPart part, out PartElement element)
     {
-        Ray ray = mainCamera.ScreenPointToRay(Input.mousePosition);
+        part = null;
+        element = null;
+        int count = Physics.RaycastNonAlloc(ray, hits, 100f, mask);
+        System.Array.Sort(hits, 0, count, ByDistance);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, 100f, partElementMask))
+        for (int i = 0; i < count; i++)
         {
-            PartElement partElement = hit.collider.GetComponent<PartElement>();
-
-            if (partElement != null)
+            PartElement piece = hits[i].collider.GetComponentInParent<PartElement>();
+            if (part == null) part = piece != null ? piece.Part : hits[i].collider.GetComponentInParent<BombPart>();
+            if (piece != null && !piece.disabled && piece.Part == part)
             {
-                if (hoveredPartElement != partElement)
-                {
-                    if (hoveredPartElement != null)
-                    {
-                        hoveredPartElement.RemoveHighlight();
-                        hoveredPartElement.SetHover(false);
-                    }
-
-                    hoveredPartElement = partElement;
-                    partElement.Highlight();
-                    partElement.SetHover(true);
-                }
-                return;
+                element = piece;
+                break;
             }
         }
+        return part != null;
+    }
 
-        if (hoveredPartElement != null)
+    private static readonly IComparer<RaycastHit> ByDistance =
+        Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance));
+
+    private static void Hover(BombPart part, PartElement element)
+    {
+        if (hoveredBombPart != part && hoveredBombPart != null) hoveredBombPart.RemoveHighlight();
+        hoveredBombPart = part;
+
+        if (hoveredPartElement != element && hoveredPartElement != null)
         {
             hoveredPartElement.RemoveHighlight();
             hoveredPartElement.SetHover(false);
-            hoveredPartElement = null;
+        }
+        hoveredPartElement = element;
+
+        // Every frame, so a part that unlocks under the cursor lights up straight away.
+        if (part != null) part.Highlight();
+        if (element != null)
+        {
+            element.SetHover(true);
+            element.Highlight();
         }
     }
 }

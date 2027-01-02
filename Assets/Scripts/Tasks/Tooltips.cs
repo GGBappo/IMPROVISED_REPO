@@ -17,10 +17,9 @@ public class Tooltips : MonoBehaviour
 
     private void Awake()
     {
-        if (bombPartObject != null)
-        {
-            bombPartManager = bombPartObject.GetComponent<BombPart>();
-        }
+        // Empty field = the part on this same object.
+        GameObject source = bombPartObject != null ? bombPartObject : gameObject;
+        bombPartManager = source.GetComponent<BombPart>();
     }
 
     private void OnEnable()
@@ -50,9 +49,16 @@ public class Tooltips : MonoBehaviour
 
     private void ShowToolTip()
     {
-        if (tooltipPanel == null || tooltipText == null || bombPartManager == null || bombPartManager.isSolved)
+        if (tooltipPanel == null || tooltipText == null || bombPartManager == null)
         {
             HideToolTip();
+            return;
+        }
+
+        // A solved part only clears its own hint: the panel is shared with other parts.
+        if (bombPartManager.isSolved)
+        {
+            if (tooltipPanel.activeSelf && tooltipLines.Contains(tooltipText.text)) HideToolTip();
             return;
         }
 

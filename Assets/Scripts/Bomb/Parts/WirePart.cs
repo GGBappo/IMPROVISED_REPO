@@ -1,40 +1,46 @@
-using System.Collections;
 using UnityEngine;
 
+/// <summary> Cut the right number of wires. Cutting a forbidden wire, or the wrong order, is a strike. </summary>
+[AddComponentMenu("Improv/Bomb/Parts/Wire Part")]
 public class WirePart : BombPart
 {
+    [Header("Wires")]
+    [Tooltip("The wires, in cutting order when 'In Order' is ticked.")]
     [SerializeField] Wire[] wires;
 
+    [Tooltip("Wires must be cut in list order.")]
     [SerializeField] bool inOrder = false;
 
-    private int current = 0;
+    [Tooltip("How many cuts solve this part.")]
     public int wiresToCut;
 
-    public override bool OnItemUsed(ItemActionType[] itemActions)
+    private int current = 0;
+
+    public Wire[] Wires => wires;
+    public bool InOrder => inOrder;
+    protected override PartElement[] Elements => wires;
+
+    protected override bool TryUse(PartUse use)
     {
-        var ctx = new UseContext { itemActions = itemActions, elements = wires };
+        Wire wire = wires[use.Element];
 
-        if (!UseBase(ref ctx))
+        if (wire.dontCut || (inOrder && use.Element != current))
         {
+            Strike();
             return false;
         }
 
-        int elementID = ctx.hoveredIndex;
-
-        if ((elementID != current && inOrder) || (wires[elementID].dontCut))
-        {
-            timer.RegisterStrike();
-            return false;
-        }
-
-        wires[elementID].RemoveHighlight();
-        wires[elementID].isCut = true;
+        wire.RemoveHighlight();
+        wire.isCut = true;
         current++;
 
-        if (current >= wiresToCut)
-        {
-            Solve();
-        }
+        if (current >= wiresToCut) Solve();
         return true;
+    }
+
+    protected override void Reset()
+    {
+        base.Reset();
+        wires = GetComponentsInChildren<Wire>(true);
     }
 }

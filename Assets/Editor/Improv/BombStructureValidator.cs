@@ -133,6 +133,16 @@ public static class BombStructureValidator
             }
         }
 
+        foreach (PartRule rule in root.GetComponentsInChildren<PartRule>(true))
+        {
+            int watched = System.Linq.Enumerable.Count(rule.Watched, x => x != null);
+            if (watched == 0 || rule.Required > watched)
+            {
+                Debug.LogError($"[Validate] {path}: Part Rule '{rule.name}' can never fire.", rule);
+                errors++;
+            }
+        }
+
         return errors;
     }
 

@@ -6,7 +6,7 @@ using UnityEngine;
 /// handwritten note (see RevealedCode), then solves like any part so it can gate
 /// or chain onward. Nothing is consumed.
 /// </summary>
-[AddComponentMenu("Improv/Bomb/Reveal Part")]
+[AddComponentMenu("Improv/Bomb/Parts/Reveal Part")]
 public class RevealPart : BombPart
 {
     [Header("Reveal")]
@@ -28,15 +28,8 @@ public class RevealPart : BombPart
         if (!interactByClick) interactByClick = true;
     }
 
-    public override bool OnItemUsed(ItemActionType[] itemActions)
+    protected override bool TryUse(PartUse use)
     {
-        var ctx = new UseContext { itemActions = itemActions };
-
-        if (!UseBase(ref ctx))
-        {
-            return false;
-        }
-
         PerformReveal();
         Solve();
         return true;

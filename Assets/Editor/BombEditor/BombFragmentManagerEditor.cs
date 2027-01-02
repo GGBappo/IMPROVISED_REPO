@@ -1,71 +1,64 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
-using UnityEditor.AnimatedValues;
+using UnityEngine;
 
-[CustomEditor(typeof(BombFragmentManager))]
+/// <summary> Inspector for a group and for the core. </summary>
+[CustomEditor(typeof(BombFragmentManager), true)]
 public class BombFragmentManagerEditor : Editor
 {
-    #region Properites
-    SerializedProperty bomb;
-    SerializedProperty parts;
-    SerializedProperty toSolveParts;
-    SerializedProperty autoCountParts;
-    SerializedProperty onFragmentSolved;
-    SerializedProperty onFragmentUnlocked;
-    SerializedProperty lockAnim;
-
-    bool events = false;
-    bool locks = false;
-
-    AnimBool eventsAB;
-    AnimBool locksAB;
-
-    private void OnEnable()
-    {
-        locksAB = new AnimBool(false);
-        eventsAB = new AnimBool(false);
-
-        locksAB.valueChanged.AddListener(Repaint);
-        eventsAB.valueChanged.AddListener(Repaint);
-
-        bomb = serializedObject.FindProperty("bomb");
-        parts = serializedObject.FindProperty("parts");
-        toSolveParts = serializedObject.FindProperty("toSolveParts");
-        autoCountParts = serializedObject.FindProperty("autoCountParts");
-        onFragmentSolved = serializedObject.FindProperty("onFragmentSolved");
-        onFragmentUnlocked = serializedObject.FindProperty("onFragmentUnlocked");
-        lockAnim = serializedObject.FindProperty("lockAnim");
-    }
-    #endregion
+    public override bool RequiresConstantRepaint() => Application.isPlaying;
 
     public override void OnInspectorGUI()
     {
         serializedObject.Update();
+        var group = (BombFragmentManager)target;
+        bool core = group is CoreManager;
+        var parts = (group.Parts ?? new BombPart[0]).Where(p => p != null).ToArray();
+        bool auto = serializedObject.FindProperty("autoWire").boolValue;
+        if (parts.Length == 0 && auto) parts = group.GetComponentsInChildren<BombPart>(true);   // what play mode will use
+        int required = serializedObject.FindProperty("autoCountParts").boolValue ? parts.Length : serializedObject.FindProperty("toSolveParts").intValue;
 
-        EditorGUILayout.PropertyField(bomb);
-        EditorGUILayout.PropertyField(parts);
-        EditorGUILayout.PropertyField(toSolveParts);
-        EditorGUILayout.PropertyField(autoCountParts);
+        string summary = (core ? "The final group. " : "") + $"Solved when {required} of {parts.Length} part(s) are solved.";
+        BombEditorUI.Header(core ? "Core" : "Group", summary,
+            Application.isPlaying ? $"{group.SolvedCount}/{required}" : "Edit",
+            group.IsSolved ? BombEditorUI.Solved : BombEditorUI.Locked);
 
-        events = EditorGUILayout.BeginFoldoutHeaderGroup(events, "Events");
-        eventsAB.target = events;
-        if (EditorGUILayout.BeginFadeGroup(eventsAB.faded))
+        var problems = new List<string>();
+        if (parts.Length == 0) problems.Add("This group has no parts.");
+        if (required > parts.Length) problems.Add("It needs more solved parts than it has, so it can never finish.");
+        if (required < 1 && parts.Length > 0) problems.Add("'To Solve Parts' is 0: the group finishes on the first solved part.");
+        var silent = auto ? new string[0] : parts.Where(p => !BombWiring.Calls(p.onPartSolved, group, "OnPartSolved")).Select(p => p.name).ToArray();
+        if (parts.Length > 0 && silent.Length == parts.Length) problems.Add("No part reports to this group. Tick 'Auto Wire'.");
+        BombEditorUI.Problems(problems);
+        if (silent.Length > 0 && silent.Length < parts.Length)
+            EditorGUILayout.HelpBox($"Helpers that don't count towards this group: {string.Join(", ", silent)}.", MessageType.None);
+
+        BombEditorUI.Fields(serializedObject, "bomb", "autoWire", "parts", "autoCountParts");
+        if (!serializedObject.FindProperty("autoCountParts").boolValue)
+            BombEditorUI.Fields(serializedObject, "toSolveParts");
+        BombEditorUI.Fields(serializedObject, "unlockNext");
+        if (core) BombEditorUI.Fields(serializedObject, "anim");
+
+        if (!Application.isPlaying && GUILayout.Button("Fill Parts from children"))
         {
-            EditorGUILayout.Space(5);
-            EditorGUILayout.PropertyField(onFragmentSolved);
-            EditorGUILayout.Space(5);
-            EditorGUILayout.PropertyField(onFragmentUnlocked);
-            EditorGUILayout.Space(5);
+            SerializedProperty list = serializedObject.FindProperty("parts");
+            var children = group.GetComponentsInChildren<BombPart>(true);
+            list.arraySize = children.Length;
+            for (int i = 0; i < children.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = children[i];
         }
-        EditorGUILayout.EndFadeGroup();
-        EditorGUILayout.EndFoldoutHeaderGroup();
-        locks = EditorGUILayout.BeginFoldoutHeaderGroup(locks, "Locks");
-        locksAB.target = locks;
-        if (EditorGUILayout.BeginFadeGroup(locksAB.faded))
+
+        if (parts.Length > 0 && BombEditorUI.Section("Parts at a glance", true))
         {
-            EditorGUILayout.PropertyField(lockAnim);
+            foreach (BombPart part in parts)
+                BombEditorUI.Row(part, $"{part.name}  ({ObjectNames.NicifyVariableName(part.GetType().Name)})",
+                    BombEditorUI.State(part), BombEditorUI.StateColor(part));
         }
-        EditorGUILayout.EndFadeGroup();
-        EditorGUILayout.EndFoldoutHeaderGroup();
+
+        if (BombEditorUI.Section("Events and lock", false))
+            BombEditorUI.Fields(serializedObject, "onFragmentSolved", "onFragmentUnlocked", "lockAnim");
+
+        if (Application.isPlaying && GUILayout.Button("Unlock this group")) group.Unlock();
 
         serializedObject.ApplyModifiedProperties();
     }

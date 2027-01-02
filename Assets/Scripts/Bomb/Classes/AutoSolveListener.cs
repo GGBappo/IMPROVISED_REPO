@@ -9,7 +9,8 @@ using UnityEngine.Events;
 /// Put this on the same GameObject as the listener BombPart (it disables that part's
 /// highlight so hover/click ignores it).
 /// </summary>
-[AddComponentMenu("Improv/Bomb/Auto Solve Listener")]
+// Kept for existing setups. New wiring: use Part Rule, which does this and more.
+[AddComponentMenu("")]
 public class AutoSolveListener : MonoBehaviour
 {
     [Tooltip("The part whose onPartSolved gates this listener (e.g. Party Lights).")]

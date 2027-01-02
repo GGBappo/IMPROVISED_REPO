@@ -55,6 +55,11 @@ public class SolveGraphWindow : EditorWindow
             if (link.TargetPart != null) referenced.Add(link.TargetPart);
         }
 
+        foreach (PartRule rule in manager.GetComponentsInChildren<PartRule>(true))
+        {
+            foreach (BombPart target in rule.Targets) if (target != null) referenced.Add(target);
+        }
+
         sb.AppendLine($"BOMB '{manager.gameObject.name}'  (totalFragments: {manager.totalFragments})");
         sb.AppendLine();
 
@@ -101,6 +106,11 @@ public class SolveGraphWindow : EditorWindow
         foreach (ChainLink link in manager.GetComponentsInChildren<ChainLink>(true))
         {
             sb.AppendLine($"  CHAIN '{link.name}': '{NameOf(link.GatePart)}' {link.Action} -> '{NameOf(link.TargetPart)}'");
+        }
+        foreach (PartRule rule in manager.GetComponentsInChildren<PartRule>(true))
+        {
+            sb.AppendLine($"  RULE '{rule.name}': {rule.Condition} of [{string.Join(", ", System.Linq.Enumerable.Select(rule.Watched, NameOf))}] "
+                + $"{rule.Action} -> [{string.Join(", ", System.Linq.Enumerable.Select(rule.Targets, NameOf))}]");
         }
     }
 

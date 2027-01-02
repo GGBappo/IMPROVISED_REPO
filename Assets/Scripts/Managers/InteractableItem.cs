@@ -82,7 +82,7 @@ public abstract class InteractableItem : MonoBehaviour, IPointerEnterHandler, IP
             targetRotY = itemData.hoverRot;
         }
 
-        if (isHovered && !isDragging && Input.GetMouseButtonDown(1))
+        if (isHovered && !isDragging && Input.GetMouseButtonDown(1) && CanSell)
         {
             OnRightClick();
         }
@@ -135,6 +135,12 @@ public abstract class InteractableItem : MonoBehaviour, IPointerEnterHandler, IP
         isReturning = false;
         UpdateGravityState();
     }
+
+    /// <summary> False for items the player must not be able to sell. </summary>
+    protected virtual bool CanSell => true;
+
+    /// <summary> Seconds a dropped item waits before flying back to its slot. </summary>
+    protected virtual float ReturnDelay => 3f;
 
     public virtual void OnUse()
     {
@@ -297,7 +303,7 @@ public abstract class InteractableItem : MonoBehaviour, IPointerEnterHandler, IP
 
         Debug.Log("Waiting 3 seconds Returning " + gameObject.name + " to spawn point.");
 
-        yield return new WaitForSeconds(3f);
+        yield return new WaitForSeconds(ReturnDelay);
 
         isReturning = true;
         UpdateGravityState();

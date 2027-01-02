@@ -1,77 +1,114 @@
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Events;
 
+/// <summary>
+/// A group of parts. It unlocks them together and is solved once enough of them are solved.
+/// </summary>
+[AddComponentMenu("Improv/Bomb/Fragment")]
 public class BombFragmentManager : MonoBehaviour
 {
-    [Tooltip("Reference to the parent BombManager")]
+    [Tooltip("The bomb this group belongs to.")]
     [SerializeField] BombManager bomb;
 
-    [Tooltip("Parts, that are the part of the fragment")]
-    [SerializeField] BombPart[] parts;
+    [Tooltip("The parts in this group.")]
+    [SerializeField] BombPart[] parts = new BombPart[0];
 
-    [Tooltip("How many of the parts need to be solved")]
+    [Tooltip("How many parts must be solved to finish the group.")]
     [SerializeField] int toSolveParts;
 
-    [Tooltip("If True, toSolveParts is automatically set to the number of parts at runtime. Recommended for new bombs — the Bomb Wizard enables it. (Off by default so legacy prefabs keep their hand-set values.)")]
+    [Tooltip("Require every part (ignores the number above).")]
     [SerializeField] bool autoCountParts = false;
 
+    [Tooltip("Automatic wiring: an empty Parts list is filled from the children, and solved parts report here without any UnityEvent.")]
+    [SerializeField] bool autoWire = false;
 
-    protected int solvedParts;
-    
-    [Tooltip("Triggers, when all necessary parts are solved")]
-    public UnityEvent onFragmentSolved;
+    [Tooltip("Groups that unlock when this one is solved.")]
+    [SerializeField] BombFragmentManager[] unlockNext = new BombFragmentManager[0];
 
-    [Tooltip("Triggers, when fragment is unlocked")]
-    public UnityEvent onFragmentUnlocked;
+    [Tooltip("When enough parts are solved.")]
+    public UnityEvent onFragmentSolved = new UnityEvent();
 
-    [Tooltip("Animator of the Lock")]
+    [Tooltip("When this group unlocks.")]
+    public UnityEvent onFragmentUnlocked = new UnityEvent();
+
+    [Tooltip("Optional lock animator. Gets the bool 'IsLocked'.")]
     public Animator lockAnim;
 
-    public bool isFragmentLocked {  get; protected set; }
+    protected int solvedParts;
 
+    public bool isFragmentLocked { get; protected set; }
+    public bool IsSolved { get; private set; }
+    public BombPart[] Parts => parts;
+    public int SolvedCount => solvedParts;
+    public int RequiredCount => autoCountParts && parts != null ? parts.Length : toSolveParts;
+    public BombManager Bomb => bomb;
 
-    public void OnPartSolved()
+    public virtual void InitializeFragment()
     {
-        solvedParts += 1;
-        if (CheckIfAllSolved())
+        if (autoWire) WireChildren();
+        if (autoCountParts && parts != null) toSolveParts = parts.Length;
+
+        foreach (BombPart part in parts)
         {
-            for (int i = 0; i < parts.Length; i++)
+            if (part == null)
             {
-                parts[i].SilentLock();
+                Debug.LogWarning($"[Bomb] Group '{name}' has an empty slot in Parts.", this);
+                continue;
             }
-            onFragmentSolved.Invoke();
+            part.InitializePart();
         }
     }
 
-    public bool CheckIfAllSolved()
+    private void WireChildren()
     {
-        return solvedParts >= toSolveParts;
+        if (parts == null || parts.Length == 0) parts = GetComponentsInChildren<BombPart>(true);
+
+        foreach (BombPart part in parts)
+        {
+            // Skip parts already wired by hand, so nothing is counted twice.
+            if (part != null && !BombWiring.Calls(part.onPartSolved, this, nameof(OnPartSolved)))
+                part.onPartSolved.AddListener(OnPartSolved);
+        }
     }
+
+    public void OnPartSolved()
+    {
+        if (IsSolved) return;
+
+        solvedParts += 1;
+        if (!CheckIfAllSolved()) return;
+
+        IsSolved = true;
+        foreach (BombPart part in parts.Where(p => p != null)) part.SilentLock();
+        onFragmentSolved.Invoke();
+
+        foreach (BombFragmentManager next in unlockNext)
+        {
+            // Skip groups an event already unlocks, so their events don't run twice.
+            if (next != null && !BombWiring.Calls(onFragmentSolved, next, nameof(Unlock))) next.Unlock();
+        }
+    }
+
+    public bool CheckIfAllSolved() => solvedParts >= toSolveParts;
 
     public void Unlock()
     {
         isFragmentLocked = false;
-        lockAnim?.SetBool("IsLocked", isFragmentLocked);
-        for (int i = 0; i < parts.Length; i++)
+        if (lockAnim != null) lockAnim.SetBool("IsLocked", false);
+
+        foreach (BombPart part in parts)
         {
-            if (parts[i].selfLocked)
-                continue;
-            parts[i].Unlock();
+            if (part != null && !part.selfLocked) part.Unlock();
         }
+        onFragmentUnlocked.Invoke();
     }
 
-    public void InitializeFragment()
+    protected virtual void Reset()
     {
-        if (autoCountParts && parts != null)
-        {
-            toSolveParts = parts.Length;
-        }
-
-        for (int i = 0; i < parts.Length; i++)
-        {
-            parts[i].InitializePart();
-        }
+        bomb = GetComponentInParent<BombManager>();
+        parts = GetComponentsInChildren<BombPart>(true);
+        autoCountParts = true;
+        autoWire = true;
     }
-
 }

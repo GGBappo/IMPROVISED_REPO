@@ -12,7 +12,7 @@ public enum CodeEntryMode { Keypad, SymbolOrder }
 ///   symbols to cycle their colors until they match the code order.
 /// Wrong submissions fire onPartWrongItem (strike), like any wrong item.
 /// </summary>
-[AddComponentMenu("Improv/Bomb/Code Entry Part")]
+[AddComponentMenu("Improv/Bomb/Parts/Code Entry Part")]
 public class CodeEntryPart : BombPart
 {
     [Header("Mode")]
@@ -47,6 +47,8 @@ public class CodeEntryPart : BombPart
         if (!interactByClick) interactByClick = true;
     }
 
+    public CodeEntryMode Mode => mode;
+
     private void Update()
     {
         if (!entering || isSolved || isLocked) return;
@@ -75,34 +77,19 @@ public class CodeEntryPart : BombPart
         }
     }
 
-    public override bool OnItemUsed(ItemActionType[] itemActions)
+    protected override PartElement[] Elements => mode == CodeEntryMode.SymbolOrder ? symbols : null;
+
+    protected override bool TryUse(PartUse use)
     {
-        var ctx = new UseContext { itemActions = itemActions, elements = mode == CodeEntryMode.SymbolOrder ? symbols : null };
-
-        if (!UseBase(ref ctx))
+        if (mode == CodeEntryMode.Keypad)
         {
-            return false;
+            entering = true;
+            UpdateDisplay();
+            return true;
         }
 
-        switch (mode)
-        {
-            case CodeEntryMode.Keypad:
-                entering = true;
-                UpdateDisplay();
-                break;
-
-            case CodeEntryMode.SymbolOrder:
-                int elementID = ctx.hoveredIndex;
-                symbols[elementID].anim.SetTrigger("Click");
-                symbols[elementID].icon.NextColor();
-                symbols[elementID].RemoveHighlight();
-
-                if (SymbolsMatch())
-                {
-                    Solve();
-                }
-                break;
-        }
+        SymbolCombination.Click(symbols[use.Element]);
+        if (SymbolCombination.Matches(symbols, symbolCode)) Solve();
         return true;
     }
 
@@ -117,7 +104,7 @@ public class CodeEntryPart : BombPart
         }
         else
         {
-            onPartWrongItem?.Invoke();
+            Strike();
             entry = "";
             UpdateDisplay();
         }
@@ -128,20 +115,6 @@ public class CodeEntryPart : BombPart
         entering = false;
         entry = "";
         UpdateDisplay();
-    }
-
-    private bool SymbolsMatch()
-    {
-        if (symbols == null || symbolCode == null || symbols.Length != symbolCode.Length) return false;
-
-        for (int i = 0; i < symbols.Length; i++)
-        {
-            if (symbols[i].icon.current != symbolCode[i])
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     private void UpdateDisplay()

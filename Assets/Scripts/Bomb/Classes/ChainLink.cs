@@ -7,7 +7,8 @@ public enum ChainAction { Unlock, Solve, SilentLock }
 /// Replaces hunting for methods in the UnityEvent dropdown for the most common gate.
 /// Raw UnityEvents on the parts remain available for anything more exotic.
 /// </summary>
-[AddComponentMenu("Improv/Bomb/Chain Link")]
+// Kept for existing setups. New wiring: use Part Rule, which does this and more.
+[AddComponentMenu("")]
 public class ChainLink : MonoBehaviour
 {
     [Tooltip("The part whose onPartSolved triggers this link.")]

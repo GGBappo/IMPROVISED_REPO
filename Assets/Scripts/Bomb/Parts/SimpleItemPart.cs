@@ -1,24 +1,18 @@
 using UnityEngine;
 
-/// <summary>
-/// One-shot component: correct item (or bare click) -> solved. Optional solve animation / destroy.
-/// </summary>
-[AddComponentMenu("Improv/Bomb/Simple Item Part")]
+/// <summary> One use of the right item (or one click) solves it. </summary>
+[AddComponentMenu("Improv/Bomb/Parts/Simple Item Part")]
 public class SimpleItemPart : BombPart
 {
-    [SerializeField] bool destroyOnSolve/*, more different bools*/;
+    [Header("When solved")]
+    [Tooltip("Hide this object once solved.")]
+    [SerializeField] bool destroyOnSolve;
+
+    [Tooltip("Optional animator. Gets the trigger 'Solve'.")]
     [SerializeField] Animator solveAnim;
 
-
-    public override bool OnItemUsed(ItemActionType[] itemActions)
+    protected override bool TryUse(PartUse use)
     {
-        var ctx = new UseContext { itemActions = itemActions };
-
-        if (!UseBase(ref ctx))
-        {
-            return false;
-        }
-
         Solve();
         return true;
     }
@@ -27,13 +21,7 @@ public class SimpleItemPart : BombPart
     {
         base.Solve();
 
-        if (solveAnim != null)
-        {
-            solveAnim.SetTrigger("Solve");
-        }
-        if (destroyOnSolve)
-        {
-            gameObject.SetActive(false);
-        }
+        if (solveAnim != null) solveAnim.SetTrigger("Solve");
+        if (destroyOnSolve) gameObject.SetActive(false);
     }
 }

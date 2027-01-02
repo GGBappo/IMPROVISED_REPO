@@ -1,14 +1,10 @@
+using System.Linq;
 using UnityEditor;
-using UnityEditor.Events;
 using UnityEngine;
 
 /// <summary>
-/// One click = a fully wired, runnable-but-empty bomb prefab:
-/// BombManager + N fragments (auto-counted parts) + optional Core, with the
-/// onFragmentSolved -> BombManager and fragment -> fragment unlock chains already
-/// persistent-wired. You only drag part prefabs into the empty slots afterwards.
-/// The fragment generator is also usable by hand: create a GameObject with a
-/// BombFragmentManager and let autoCountParts handle the count.
+/// One click = a working, empty bomb prefab: the bomb, its groups and core.
+/// Drop part prefabs under the group objects; everything else wires itself.
 /// </summary>
 public class BombWizard : EditorWindow
 {
@@ -28,7 +24,7 @@ public class BombWizard : EditorWindow
     private void OnGUI()
     {
         EditorGUILayout.LabelField("Improv Bomb Wizard", EditorStyles.boldLabel);
-        EditorGUILayout.HelpBox("Creates a prefab skeleton: BombManager + fragments + core, all event chains pre-wired. You then drop part prefabs into the fragments' parts arrays.", MessageType.None);
+        EditorGUILayout.HelpBox("Creates a bomb with groups and a core. Then drag part prefabs UNDER the group objects (into a PartSlot or directly).", MessageType.None);
 
         bombName = EditorGUILayout.TextField("Bomb name", bombName);
         fragmentCount = Mathf.Max(1, EditorGUILayout.IntField("Fragments", fragmentCount));
@@ -74,14 +70,6 @@ public class BombWizard : EditorWindow
             ConfigureFragment(fragment, manager);
             CreatePartSlots(fragGO, partsPerFragment);
 
-            // fragment solved -> bomb progress
-            UnityEventTools.AddPersistentListener(fragment.onFragmentSolved, manager.OnFragmentSolved);
-
-            // previous fragment solved -> this fragment unlocks (linear chain, like Bomb V0.1)
-            if (chainFragments && i > 0)
-            {
-                UnityEventTools.AddPersistentListener(fragments[i - 1].onFragmentSolved, fragment.Unlock);
-            }
         }
 
         // --- Core ---
@@ -93,15 +81,26 @@ public class BombWizard : EditorWindow
             fragments[total - 1] = core;
 
             ConfigureFragment(core, manager);
-            UnityEventTools.AddPersistentListener(core.onFragmentSolved, manager.OnFragmentSolved);
-
             manager.core = core;
         }
 
-        // --- Manager wiring ---
+        // --- Chain: each group unlocks the next ---
+        if (chainFragments)
+        {
+            for (int i = 0; i + 1 < fragmentCount; i++)
+            {
+                SerializedObject so = new SerializedObject(fragments[i]);
+                SerializedProperty next = so.FindProperty("unlockNext");
+                next.arraySize = 1;
+                next.GetArrayElementAtIndex(0).objectReferenceValue = fragments[i + 1];
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        // --- Manager: autoSetup counts the groups and listens to them at runtime ---
         manager.fragments = fragments;
-        manager.baseUnlock = new BombFragmentManager[] { fragments[0] };
-        manager.totalFragments = fragmentCount; // core excluded, matches Bomb V0.1 convention
+        manager.baseUnlock = chainFragments ? new[] { fragments[0] } : fragments.Take(fragmentCount).ToArray();
+        manager.totalFragments = fragmentCount; // core not counted
 
         // --- Save ---
         string folder = "Assets/Prefabs/Bomb Prefabs";
@@ -113,7 +112,7 @@ public class BombWizard : EditorWindow
 
         Selection.activeObject = saved;
         EditorGUIUtility.PingObject(saved);
-        Debug.Log($"[BombWizard] Created wired bomb skeleton at {path}. Drop part prefabs into each fragment's parts array, then run Improv/Validate All Bombs.");
+        Debug.Log($"[BombWizard] Created wired bomb skeleton at {path}. Drop part prefabs under each group, then run Improv/Validate All Bombs.");
 
         if (runValidator) BombStructureValidator.ValidateAll();
     }
@@ -124,6 +123,8 @@ public class BombWizard : EditorWindow
         SerializedObject so = new SerializedObject(fragment);
         so.FindProperty("bomb").objectReferenceValue = manager;
         so.FindProperty("autoCountParts").boolValue = true; // never hand-count parts again
+        so.FindProperty("autoWire").boolValue = true;
+        so.FindProperty("parts").arraySize = 0; // filled from the children
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
